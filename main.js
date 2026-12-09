@@ -1,3 +1,5 @@
+const dotenv = require('dotenv');
+dotenv.config();
 const express = require('express');
 const app = express();
 const path = require('path');
@@ -5,8 +7,10 @@ const userModel = require('./models/user');
 const postjobsModel = require('./models/postjobs');
 const messageModel = require('./models/message');
 const recruiterModel = require('./models/recruiter');
+const connectToDB = require('./config/db'); 
 const ApplyModel = require('./models/apply');
 const companyModel = require('./models/company');
+const ejs = require('ejs');
 const mongoose = require('mongoose');
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -15,27 +19,23 @@ const cookieParser = require('cookie-parser');
 app.use(cookieParser());
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.use(async (req, res, next) => {
+    try {
+        await connectToDB();
+        next();
+    } catch (error) {
+        console.error('Database connection failed:', error);
+        return res.status(503).json({
+            success: false,
+            message: 'Database connection unavailable'
+        });
+    }
+});
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
-const JWT = '123erwvdghlkyrtadeg##########jfrge478945645';
-const PORT = process.env.PORT || 3000;
 const { upload } = require('./config/multerconfig');
 const { uploadResume } = require('./config/resumeconfig');
 
-// 
-// Keep your clean connection helper
-const connectDB = async () => {
-  if (mongoose.connection.readyState >= 1) {
-    return;
-  }
-  try {
-    await mongoose.connect(process.env.MONGODB_URI);
-    console.log("MongoDB connected successfully");
-  } catch (error) {
-    console.error("MongoDB Connection Error:", error);
-    throw error;
-  }
-};
 app.get('/', isLoggined, onlyUser, async (req, res) => {
     try {
 
@@ -173,7 +173,7 @@ app.post('/signup', (req, res) => {
                 password: hash,
                 passion: '' // explicitly set it empty on creation
             });
-            const token = jwt.sign({ email }, JWT);
+            const token = jwt.sign({ email }, process.env.JWT);
             res.cookie('token', token);
             // Redirect immediately to choose-passion instead of home
             res.redirect('/role');
@@ -241,7 +241,7 @@ app.post('/login', async (req, res) => {
 
             const token = jwt.sign(
                 { email: user.email },
-                JWT
+                process.env.JWT
             );
 
             res.cookie('token', token);
@@ -579,7 +579,7 @@ function isRecruiterLoggedIn(req, res, next) {
 
     try {
 
-        const decoded = jwt.verify(token, JWT);
+        const decoded = jwt.verify(token, process.env.JWT);
 
         req.recruiter = decoded;
 
@@ -646,7 +646,7 @@ async function isLoggined(req, res, next) {
         return res.redirect('/login');
     }
     try {
-        let decoded = jwt.verify(req.cookies.token, JWT);
+        let decoded = jwt.verify(req.cookies.token, process.env.JWT);
         // Fetch the full user document so req.user contains _id
         const user = await userModel.findOne({ email: decoded.email });
         if (!user) {
@@ -659,10 +659,11 @@ async function isLoggined(req, res, next) {
     }
 }
 
-connectDB().then(() => {
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on port ${PORT}`);
-  });
-}).catch(err => {
-  console.error("Failed to connect to database, server not started", err);
-});
+if (!process.env.VERCEL) {
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => {
+        console.log(`Server running locally on http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;
