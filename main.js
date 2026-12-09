@@ -569,43 +569,41 @@ app.get('/messages', isLoggined, async (req, res) => {
     }
 });
 
-function isRecruiterLoggedIn(req, res, next) {
+// function isRecruiterLoggedIn(req, res, next) {
 
-    const token = req.cookies.token;
+//     const token = req.cookies.token;
 
-    if (!token) {
-        return res.redirect('/login');
-    }
+//     if (!token) {
+//         return res.redirect('/login');
+//     }
 
-    try {
+//     try {
 
-        const decoded = jwt.verify(token, process.env.JWT);
+//         const decoded = jwt.verify(token, process.env.JWT);
 
-        req.recruiter = decoded;
+//         req.recruiter = decoded;
 
-        next();
+//         next();
 
-    } catch (error) {
-        res.redirect('/login');
-    }
-}
-async function checkPassion(req, res, next) {
-    if (req.user.role === 'recruiter') {
-        return res.redirect('/recruiter-home');
-    }
+//     } catch (error) {
+//         res.redirect('/login');
+//     }
+// }
+// async function checkPassion(req, res, next) {
+//     if (req.user.role === 'recruiter') {
+//         return res.redirect('/recruiter-home');
+//     }
 
-    if (req.user.role === 'user') {
-        return res.redirect('/');
-    }
+//     if (req.user.role === 'user') {
+//         return res.redirect('/');
+//     }
 
-    next();
-}
+//     next();
+// }
 function onlyUser(req, res, next) {
-
     if (req.user.role !== 'user') {
         return res.redirect('/recruiter-home');
     }
-
     next();
 }
 function onlyRecruiter(req, res, next) {
@@ -616,31 +614,31 @@ function onlyRecruiter(req, res, next) {
 
     next();
 }
-async function checkRole(req, res, next) {
-    try {
+// async function checkRole(req, res, next) {
+//     try {
 
-        if (!req.user) {
-            return res.redirect('/login');
-        }
+//         if (!req.user) {
+//             return res.redirect('/login');
+//         }
 
-        const user = await userModel.findOne({
-            email: req.user.email
-        });
+//         const user = await userModel.findOne({
+//             email: req.user.email
+//         });
 
-        if (!user) {
-            return res.redirect('/login');
-        }
+//         if (!user) {
+//             return res.redirect('/login');
+//         }
 
-        if (!user.role) {
-            return res.redirect('/role');
-        }
+//         if (!user.role) {
+//             return res.redirect('/role');
+//         }
 
-        next();
+//         next();
 
-    } catch (err) {
-        next(err);
-    }
-}
+//     } catch (err) {
+//         next(err);
+//     }
+// }
 async function isLoggined(req, res, next) {
     if (!req.cookies || !req.cookies.token) {
         return res.redirect('/login');
