@@ -7,10 +7,9 @@ const userModel = require('./models/user');
 const postjobsModel = require('./models/postjobs');
 const messageModel = require('./models/message');
 const recruiterModel = require('./models/recruiter');
-const connectToDB = require('./config/db'); 
+const connectToDB = require('./config/db');
 const ApplyModel = require('./models/apply');
 const companyModel = require('./models/company');
-const ejs = require('ejs');
 const mongoose = require('mongoose');
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -33,8 +32,9 @@ app.use(async (req, res, next) => {
 });
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt');
-const { upload } = require('./config/multerconfig');
-const { uploadResume } = require('./config/resumeconfig');
+ 
+const upload = require('./middleware/upload');
+const uploadToCloudinary = require('./utils/uploadtocloudinary');
 
 app.get('/', isLoggined, onlyUser, async (req, res) => {
     try {
@@ -78,7 +78,9 @@ app.post('/', isLoggined, onlyUser, upload.single('image'), async (req, res) => 
         const user = await userModel.findOne({
             email: req.user.email
         });
-        user.profileImage = req.file.filename;
+        const imagefile = req.file;
+        const image = await uploadToCloudinary(imagefile.buffer, 'uploads')
+        user.profileImage = image.secure_url || image;
         await user.save();
         res.redirect('/user/profile');
     } catch (error) {
@@ -463,26 +465,43 @@ app.get('/see-details/:id', isLoggined, async (req, res) => {
     console.log(jobs)
     res.render("see-details", { jobs });
 })
-app.get('/apply/:id', isLoggined, async (req, res) => {
-    const jobs = await postjobsModel.findById(req.params.id).populate('recruiter').populate('company')
-    const user = await userModel.findById(req.user._id);
-    res.render('apply', { jobs, user });
-
-})
-app.post('/apply/:id', isLoggined, uploadResume.single('resume'), async (req, res) => {
-    const { name, email, phone, coverLetter } = req.body;
-    const application = await ApplyModel.create({
-        applicant: req.user._id,
-        job: req.params.id,
-        name,
-        email,
-        phone,
-        resume: req.file.filename,
-        coverLetter,
-        status: 'Pending'
-    });
-    console.log(application)
-    res.redirect('/application-success');
+app.get('/apply/:id', isLoggined, onlyUser, async (req, res) => {
+    try {
+        const jobs = await postjobsModel.findById(req.params.id).populate('recruiter').populate('company');
+        if (!jobs) {
+            return res.status(404).send('Job not found');
+        }
+        const user = await userModel.findById(req.user._id);
+        res.render('apply', { jobs, user });
+    } catch (error) {
+        console.error(error);
+        res.status(500).send('Failed to load application page');
+    }
+});
+app.post('/apply/:id', isLoggined, upload.single('resume'), async (req, res) => {
+    try {
+        const { name, email, phone, coverLetter } = req.body;
+        const resume = req.file;
+        if (!resume) {
+            return res.status(400).send('Please upload your resume.');
+        }
+        const result = await uploadToCloudinary(resume.buffer, "uploads");
+        const application = await ApplyModel.create({
+            applicant: req.user._id,
+            job: req.params.id,
+            name,
+            email,
+            phone,
+            resume: result.secure_url || result,
+            coverLetter,
+            status: 'Pending'
+        });
+        console.log(application)
+        res.redirect('/application-success');
+    } catch (error) {
+        console.log(error);
+        res.status(500).send('Failed to submit application');
+    }
 });
 app.get('/applications', isLoggined, async (req, res) => {
     const jobs = await postjobsModel.find({
